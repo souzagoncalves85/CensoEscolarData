@@ -1,15 +1,18 @@
 from flask import Flask, request, jsonify
 
 from models.Usuario import Usuario
-from helpers.data import getInstituicoesEnsino
+from helpers.database import get_all_users, get_user_by_id, get_all_instituicoes, get_instituicao_by_id
+import sqlite3
 
 app = Flask(__name__)
 
+# Observação: os endpoints GET abaixo agora consultam o banco SQLite via
+# helpers.database (censoescolar.db). Os endpoints POST ainda usam a lista
+# em memória (para demo) — pode-se estender para inserir no DB se desejar.
+
+# lista em memória usada pelo POST exemplo (mantida para compatibilidade)
 usuario = Usuario(1, "João", "00011122233", "2025-10-09")
 usuarios = [usuario]
-
-# Instituições de Ensino.
-instituicoesEnsino = getInstituicoesEnsino()
 
 
 @app.get("/")
@@ -19,12 +22,21 @@ def index():
 
 @app.get("/usuarios")
 def getUsuarios():
-    return jsonify(usuarios)
+    # Buscar todos os usuários do banco SQLite
+    try:
+        usuarios_db = get_all_users()
+        return jsonify(usuarios_db), 200
+    except Exception as e:
+        return {"error": str(e)}, 500
 
 
 @app.get("/usuarios/<int:id>")
 def getUsuariosById(id: int):
-    return jsonify(usuarios[id])
+    # Buscar usuário por id no DB
+    user = get_user_by_id(id)
+    if not user:
+        return {"error": "Usuário não encontrado"}, 404
+    return jsonify(user), 200
 
 
 @app.post("/usuarios")
@@ -39,15 +51,32 @@ def setUsuarios():
 
 @app.get("/instituicoesensino")
 def getInstituicoesEnsino():
-    instituicoesEnsinoJson = [instituicaoEnsino.to_json()
-                              for instituicaoEnsino in instituicoesEnsino]
-    return jsonify(instituicoesEnsinoJson), 200
+    # Buscar instituições com paginação via query params ?page=1&per_page=50
+    try:
+        page = request.args.get('page', 1, type=int)
+        per_page = request.args.get('per_page', 50, type=int)
+
+        # validações simples
+        if page < 1:
+            page = 1
+        if per_page < 1 or per_page > 1000:
+            per_page = 50
+
+        offset = (page - 1) * per_page
+
+        result = get_all_instituicoes(limit=per_page, offset=offset)
+        return jsonify(result), 200
+    except Exception as e:
+        return {"error": str(e)}, 500
 
 
 @app.get("/instituicoesensino/<int:id>")
 def getInstituicoesEnsinoById(id: int):
-    ieDict = instituicoesEnsino[id].to_json()
-    return jsonify(ieDict), 200
+    ie = get_instituicao_by_id(id)
+    if not ie:
+        return {"error": "Instituição não encontrada"}, 404
+    return jsonify(ie), 200
 
 
-# todo: entregar endpoints completos de IE e Usuarios.
+if __name__ == "__main__":
+    app.run(debug=True)
