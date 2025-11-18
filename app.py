@@ -1,18 +1,17 @@
-from flask import Flask, request, jsonify
+#!/usr/bin/env python3
+"""CensoEscolarAPI - API Flask que manipula dados via SQLite."""
 
+from flask import Flask, request, jsonify
 from models.Usuario import Usuario
-from helpers.database import get_all_users, get_user_by_id, get_all_instituicoes, get_instituicao_by_id
+from helpers.database import (
+    get_all_users, get_user_by_id, create_user,
+    get_all_instituicoes, get_instituicao_by_id, 
+    create_instituicao, update_instituicao, delete_instituicao
+)
 import sqlite3
 
 app = Flask(__name__)
-
-# Observação: os endpoints GET abaixo agora consultam o banco SQLite via
-# helpers.database (censoescolar.db). Os endpoints POST ainda usam a lista
-# em memória (para demo) — pode-se estender para inserir no DB se desejar.
-
-# lista em memória usada pelo POST exemplo (mantida para compatibilidade)
-usuario = Usuario(1, "João", "00011122233", "2025-10-09")
-usuarios = [usuario]
+app.json.sort_keys = False
 
 
 @app.get("/")
@@ -41,12 +40,21 @@ def getUsuariosById(id: int):
 
 @app.post("/usuarios")
 def setUsuarios():
-    data = request.get_json()
-
-    usuario = {"nome": data['nome']}
-    usuarios.append(usuario)
-
-    return usuario, 201
+    """Criar novo usuário no banco de dados."""
+    try:
+        data = request.get_json()
+        
+        if not data or 'nome' not in data:
+            return {"error": "Campo 'nome' é obrigatório"}, 400
+        
+        usuario = create_user(
+            nome=data.get('nome'),
+            cpf=data.get('cpf', ''),
+            nascimento=data.get('nascimento', '')
+        )
+        return jsonify(usuario), 201
+    except Exception as e:
+        return {"error": str(e)}, 500
 
 
 @app.get("/instituicoesensino")
@@ -76,6 +84,58 @@ def getInstituicoesEnsinoById(id: int):
     if not ie:
         return {"error": "Instituição não encontrada"}, 404
     return jsonify(ie), 200
+
+
+@app.post("/instituicoesensino")
+def createInstituicao():
+    """Criar nova instituição de ensino."""
+    try:
+        data = request.get_json()
+        
+        if not data or 'codigo' not in data or 'nome' not in data:
+            return {"error": "Campos 'codigo' e 'nome' são obrigatórios"}, 400
+        
+        instituicao = create_instituicao(
+            codigo=data.get('codigo'),
+            nome=data.get('nome'),
+            co_uf=data.get('co_uf', 0),
+            co_municipio=data.get('co_municipio', 0),
+            qt_mat_bas=data.get('qt_mat_bas', 0),
+            qt_mat_prof=data.get('qt_mat_prof', 0),
+            qt_mat_esp=data.get('qt_mat_esp', 0)
+        )
+        return jsonify(instituicao), 201
+    except Exception as e:
+        return {"error": str(e)}, 500
+
+
+@app.put("/instituicoesensino/<int:id>")
+def updateInstituicaoEnsino(id: int):
+    """Atualizar instituição de ensino."""
+    try:
+        ie = get_instituicao_by_id(id)
+        if not ie:
+            return {"error": "Instituição não encontrada"}, 404
+        
+        data = request.get_json()
+        instituicao = update_instituicao(id, data)
+        return jsonify(instituicao), 200
+    except Exception as e:
+        return {"error": str(e)}, 500
+
+
+@app.delete("/instituicoesensino/<int:id>")
+def deleteInstituicaoEnsino(id: int):
+    """Deletar instituição de ensino."""
+    try:
+        ie = get_instituicao_by_id(id)
+        if not ie:
+            return {"error": "Instituição não encontrada"}, 404
+        
+        delete_instituicao(id)
+        return {"message": "Instituição deletada com sucesso"}, 204
+    except Exception as e:
+        return {"error": str(e)}, 500
 
 
 if __name__ == "__main__":
