@@ -5,8 +5,11 @@ import sqlite3
 import json
 import os
 
-DATABASE_NAME = "censoescolar.db"
-JSON_FILE = "data/instituicoesensino.json"
+# Usar caminho absoluto para evitar problemas com diretório de trabalho
+PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+DATABASE_NAME = os.path.join(PROJECT_ROOT, "censoescolar.db")
+JSON_FILE = os.path.join(PROJECT_ROOT, "data", "instituicoesensino.json")
+SCHEMA_FILE = os.path.join(PROJECT_ROOT, "schema.sql")
 
 
 def create_tables():

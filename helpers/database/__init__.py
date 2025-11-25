@@ -1,7 +1,10 @@
 import sqlite3
+import os
 from typing import List, Dict, Optional, Any
 
-DATABASE_NAME = "censoescolar.db"
+# Usar caminho absoluto para evitar problemas com diretório de trabalho
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DATABASE_NAME = os.path.join(PROJECT_ROOT, "censoescolar.db")
 
 
 def get_connection():
